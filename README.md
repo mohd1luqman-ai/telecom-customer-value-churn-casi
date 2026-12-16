@@ -1,31 +1,43 @@
-# Telecom Customer Value & Churn | CASI
+# Telecom Customer Value & Commercial Anchor Strength Index (CASI)
 
-A reproducible portfolio reference implementation for telecom customer segmentation and churn analysis. It separates descriptive customer-account stability from predictive churn modelling.
+A reproducible regression and segmentation reference for understanding customer commercial value and relationship strength. CASI is a constructed score, not a churn probability.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  CSV[Authorized CSV or synthetic cohort] --> S[Train and test split]
+  S --> A[Fit min-max bounds on train]
+  A --> Y[CASI target]
+  S --> X[Service and payment predictors]
+  X --> M[Ridge regression]
+  Y --> M
+  M --> E[Holdout R2 and RMSE]
+  Y --> G[Descriptive high-revenue low-anchor segment]
+```
+
+CASI = 100 × sqrt(R × A), where R is the average of min-max normalized monthly and total charges, and A averages normalized log(1+tenure) and contract score (0 / 0.5 / 1). The four defining columns and Churn are excluded from predictors. Normalization bounds are fitted on training records only; test values are clipped. Ridge R² uses the conventional test-set variance; RMSE comparison uses a training-mean baseline.
 
 ## Run
 
 ```bash
-python -m venv .venv
-pip install -r requirements.txt
-python pipeline.py --demo --output results
-python -m unittest discover -s tests -v
+python telecom_casi_pipeline.py
+python -m unittest test_telecom_casi -v
+python telecom_casi_pipeline.py --csv /path/to/authorized.csv
 ```
 
-To analyze your own authorized CSV, use `python pipeline.py --csv path/to/data.csv --output results`. Expected columns: MonthlyCharges, TotalCharges, tenure, Contract, InternetService, Churn. Optional: customerID (excluded from modelling). No original customer records are committed.
+The CASI notebook calls the same implementation. Use Python 3.11+; Jupyter is optional. `pipeline.py` is a separate earlier synthetic churn-classification demonstration, not the CASI regression benchmark.
 
-## Method
+## Evidence
 
-The reference CASI (0–100) uses R = clipped realized-to-expected charges, TotalCharges/(MonthlyCharges × tenure), and A = average of tenure/72 (clipped) and a contract commitment score (month-to-month 0, one year 0.5, two year 1). CASI = 100 × sqrt(R × A). This explicit reference definition is newly documented; the exact original coursework R/A specification has not been recovered, so results must not be represented as a replication of those coursework metrics.
+| Metric | Supplied historical empirical result (not independently reproduced) | Revised synthetic benchmark (seed 42, rerun) |
+|---|---:|---:|
+| Cohort | 7,043 source records | 7,043 generated records |
+| Ridge R² | 0.780 | 0.8969 |
+| Baseline RMSE | not supplied | 26.4154 |
+| Ridge RMSE | not supplied | 8.4827 |
+| RMSE reduction | ~55% reported | 67.89% |
+| High-revenue/low-anchor share | 12.7% reported | 12.64% |
+| Observed segment churn | 53.9% reported | 57.42% |
 
-- Filter to DSL and fiber internet customers; validate numeric and categorical inputs.
-- CASI is descriptive, not a churn probability; it is never the prediction target.
-- Compare logistic regression and a dummy baseline on an untouched stratified test set.
-- Fit preprocessing on training data only. No customer IDs, feedback, post-churn variables or directly constructed CASI target are used.
-- Output test ROC-AUC, average precision, accuracy, confusion matrices, and descriptive CASI-band churn rates.
-- The synthetic demo is solely for checking the pipeline; scores are not evidence of real-world effectiveness.
-
-Original coursework reported a Ridge R² of 0.780 and MAE of 8.216 on its own target. Those numbers have not been reproduced by this repository and are not comparable to churn classification metrics.
-
-## Limitations
-
-Random splits are not prospective validation; use time-based splits when reliable timestamps exist. CASI thresholds are heuristic. Associations do not establish causation. Never commit customer PII or restricted datasets.
+The original supplied synthetic implementation (full-cohort scaling and baseline-relative R²) produced 0.8966; the revised result uses the evaluation corrections above. The data generator deliberately couples service and contract profiles; synthetic scores cannot establish predictive utility on real customers. The CSV path uses the supplied data schema and has not been run on the original empirical CSV. No customer records are committed. Associations are not causal; assess fairness, temporal validation and stability before operational use.
