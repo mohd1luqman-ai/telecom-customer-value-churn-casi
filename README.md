@@ -28,6 +28,10 @@ python telecom_casi_pipeline.py --csv /path/to/authorized.csv
 
 The CASI notebook calls the same implementation. Use Python 3.11+; Jupyter is optional. `pipeline.py` is a separate earlier synthetic churn-classification demonstration, not the CASI regression benchmark.
 
+## Split stability
+
+Run `python stability.py` for a fully synthetic example with 20 seeded 80/20 splits per cohort. Compare the ordered split, range and standard deviation in the local output. Repeated splits overlap and measure sensitivity to partitioning. Use `python stability.py /path/to/authorized.csv` for private evaluation. Private outputs go outside the repository by default. Never commit customer records or private results.
+
 ## Evidence
 
 | Metric | Supplied historical empirical result (not independently reproduced) | Revised synthetic benchmark (seed 42, rerun) |
